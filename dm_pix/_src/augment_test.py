@@ -547,6 +547,14 @@ class TestCustom(parameterized.TestCase):
     self.assertEqual(output.shape[1], expected_height)
     self.assertEqual(output.shape[2], expected_width)
 
+  def test_center_crop_odd_difference_crops_from_bottom_right(self):
+    # Regression test: with an even-sized input and an odd crop size, the extra
+    # pixel removed along each dimension must come from the bottom/right side,
+    # as documented. A 4x4 image cropped to 3x3 keeps the top-left 3x3 block.
+    image = jnp.arange(4 * 4, dtype=jnp.float32).reshape((4, 4, 1))
+    result = augment.center_crop(image, height=3, width=3)
+    np.testing.assert_array_equal(result[..., 0], image[0:3, 0:3, 0])
+
   @parameterized.product(
       images_list=(_RAND_FLOATS_IN_RANGE, _RAND_FLOATS_OUT_OF_RANGE),
       target_height=(55, 84),
