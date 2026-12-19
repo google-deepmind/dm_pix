@@ -43,6 +43,14 @@ class MSETest(chex.TestCase, absltest.TestCase):
         maxval=1.0,
     )
 
+  def test_float16_mse_with_large_residual(self):
+    # A single squared residual overflows float16, but its mean fits.
+    image = jnp.array([[[300., 0., 0., 0.]]], dtype=jnp.float16)
+    actual = jax.jit(metrics.mse)(image, jnp.zeros_like(image))
+    expected = metrics.mse(image.astype(jnp.float32), jnp.zeros_like(image))
+    self.assertEqual(actual.dtype, image.dtype)
+    np.testing.assert_array_equal(actual, expected.astype(image.dtype))
+
   @chex.all_variants
   def test_psnr_match(self):
     psnr = self.variant(metrics.psnr)
