@@ -992,9 +992,13 @@ def random_crop(
   assert len(image_shape) == len(crop_sizes), (
       f"Number of image dims {len(image_shape)} and number of crop_sizes "
       f"{len(crop_sizes)} do not match.")
-  assert image_shape >= crop_sizes, (  # pyrefly: ignore[unsupported-operation]
+  assert all(
+      img_size >= crop_size
+      for img_size, crop_size in zip(image_shape, crop_sizes)
+  ), (
       f"Crop sizes {crop_sizes} should be a subset of image size {image_shape} "
-      "in each dimension .")
+      "in each dimension ."
+  )
   random_keys = jax.random.split(key, len(crop_sizes))
 
   slice_starts = [
