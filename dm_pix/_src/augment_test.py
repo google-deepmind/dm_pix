@@ -390,6 +390,18 @@ class _ImageAugmentationTest(parameterized.TestCase):
     crop_fn = lambda img: augment.random_crop(key, img, (100, 100, 3))
     self._test_fn(images_list, jax_fn=crop_fn, reference_fn=None)
 
+  def test_random_crop_accepts_list_crop_sizes(self):
+    key = jax.random.PRNGKey(0)
+    image = jnp.zeros((10, 8, 3), dtype=jnp.float32)
+    cropped = augment.random_crop(key, image, [4, 5, 3])
+    self.assertEqual(cropped.shape, (4, 5, 3))
+
+  def test_random_crop_raises_on_oversized_non_leading_dim(self):
+    key = jax.random.PRNGKey(0)
+    image = jnp.zeros((10, 5, 3), dtype=jnp.float32)
+    with self.assertRaisesRegex(AssertionError, "in each dimension"):
+      augment.random_crop(key, image, (8, 6, 3))
+
   @parameterized.named_parameters(("in_range", _RAND_FLOATS_IN_RANGE),
                                   ("out_of_range", _RAND_FLOATS_OUT_OF_RANGE))
   def test_elastic_deformation(self, images_list):
