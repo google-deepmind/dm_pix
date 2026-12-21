@@ -4,32 +4,150 @@ on:
   release:
     types: [created]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - name: Set up Python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
       with:
         python-version: '3.x'
     - name: Install dependencies
       run: |
+        set -euo pipefail
         python -m pip install --upgrade pip
-        pip install setuptools wheel twine build
+        pip install setuptools wheel build
+        python3 -m venv "${RUNNER_TEMP}/twine-venv"
+        "${RUNNER_TEMP}/twine-venv/bin/pip" install --no-cache-dir --quiet twine
     - name: Check consistency between the package version and release tag
       run: |
+        set -euo pipefail
         pip install .
-        RELEASE_VER=${GITHUB_REF#refs/*/}
-        PACKAGE_VER="v`python -c 'import dm_pix; print(dm_pix.__version__)'`"
-        if [ $RELEASE_VER != $PACKAGE_VER ]
-        then
-          echo "package ver. ($PACKAGE_VER) != release ver. ($RELEASE_VER)"; exit 1
+        RELEASE_VER="${GITHUB_REF#refs/*/}"
+        PACKAGE_VER="v$(python -c 'import dm_pix; print(dm_pix.__version__)')"
+        if [ "${RELEASE_VER}" != "${PACKAGE_VER}" ]; then
+          echo "package ver. (${PACKAGE_VER}) != release ver. (${RELEASE_VER})"
+          exit 1
         fi
-    - name: Build and publish
-      env:
-        TWINE_USERNAME: ${{ secrets.PYPI_USERNAME }}
-        TWINE_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
+    - name: Build
       run: |
-        python -m build
-        twine upload dist/*
+        set -euo pipefail
+        python -m build --outdir "${RUNNER_TEMP}/dist"
+    - name: Authenticate to Google Cloud (OSS Exit Gate)
+      uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      with:
+        workload_identity_provider: 'projects/305452601764/locations/global/workloadIdentityPools/builders/providers/github'
+    - name: Set up Cloud SDK
+      uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+    - name: Clean up failed staging attempt for this exact version (if any)
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import email, glob, os, re, subprocess, tarfile, zipfile
+        dist_dir = os.path.join(os.environ["RUNNER_TEMP"], "dist")
+        seen = set()
+        files = sorted(
+            glob.glob(os.path.join(dist_dir, "**", "*.whl"), recursive=True)
+            + glob.glob(os.path.join(dist_dir, "**", "*.tar.gz"), recursive=True)
+        )
+        for f in files:
+          if f.endswith(".whl"):
+            with zipfile.ZipFile(f) as zf:
+              meta = [n for n in zf.namelist() if n.endswith(".dist-info/METADATA")][0]
+              msg = email.message_from_bytes(zf.read(meta))
+          else:
+            with tarfile.open(f, "r:gz") as tf:
+              info = [m for m in tf.getmembers() if m.name.endswith("/PKG-INFO") or m.name == "PKG-INFO"][0]
+              msg = email.message_from_bytes(tf.extractfile(info).read())
+          pkg = re.sub(r"[-_.]+", "-", msg["Name"].strip()).lower()
+          ver = msg["Version"].strip()
+          if (pkg, ver) in seen:
+            continue
+          seen.add((pkg, ver))
+          if subprocess.run([
+              "gcloud", "artifacts", "versions", "describe", ver,
+              f"--package={pkg}",
+              "--project=oss-exit-gate-prod",
+              "--location=us",
+              "--repository=dm-pix--pypi",
+          ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            subprocess.run([
+                "gcloud", "artifacts", "versions", "delete", ver,
+                f"--package={pkg}",
+                "--project=oss-exit-gate-prod",
+                "--location=us",
+                "--repository=dm-pix--pypi",
+                "--quiet",
+            ], check=True)
+        PY
+    - name: Stage distributions to OSS Exit Gate and upload manifest
+      env:
+        RUN_ID: ${{ github.run_id }}
+        RUN_ATTEMPT: ${{ github.run_attempt }}
+      run: |
+        set -euo pipefail
+        umask 077
+        manifest_path="${RUNNER_TEMP}/manifest-${RUN_ID}-${RUN_ATTEMPT}.json"
+        trap 'rm -f "${manifest_path}"' EXIT
+        ACCESS_TOKEN="$(gcloud auth print-access-token)"
+        echo "::add-mask::${ACCESS_TOKEN}"
+        TWINE_USERNAME=oauth2accesstoken \
+        TWINE_PASSWORD="${ACCESS_TOKEN}" \
+        "${RUNNER_TEMP}/twine-venv/bin/twine" upload \
+          --repository-url "https://us-python.pkg.dev/oss-exit-gate-prod/dm-pix--pypi/" \
+          "${RUNNER_TEMP}/dist"/*
+        MANIFEST_PATH="${manifest_path}" python3 - <<'PY'
+        import email, glob, json, os, re, tarfile, zipfile
+        dist_dir = os.path.join(os.environ["RUNNER_TEMP"], "dist")
+        pairs = set()
+        files = sorted(
+            glob.glob(os.path.join(dist_dir, "**", "*.whl"), recursive=True)
+            + glob.glob(os.path.join(dist_dir, "**", "*.tar.gz"), recursive=True)
+        )
+        for path in files:
+          if path.endswith(".whl"):
+            with zipfile.ZipFile(path) as zf:
+              for name in zf.namelist():
+                if name.endswith(".dist-info/METADATA"):
+                  msg = email.message_from_bytes(zf.read(name))
+                  pkg = re.sub(r"[-_.]+", "-", msg["Name"].strip()).lower()
+                  pairs.add((pkg, msg["Version"].strip()))
+                  break
+          elif path.endswith(".tar.gz"):
+            with tarfile.open(path, "r:gz") as tf:
+              for member in tf.getmembers():
+                if member.name.endswith("/PKG-INFO") and member.name.count("/") == 1:
+                  f = tf.extractfile(member)
+                  if f is not None:
+                    msg = email.message_from_bytes(f.read())
+                    pkg = re.sub(r"[-_.]+", "-", msg["Name"].strip()).lower()
+                    pairs.add((pkg, msg["Version"].strip()))
+                  break
+        if not pairs:
+          raise SystemExit("ERROR: No .whl/.tar.gz package metadata found for manifest.json")
+        manifest = {
+            "publish_all": False,
+            "publishing_groups": [{
+                "packages": [{"name": pkg, "version": ver} for pkg, ver in sorted(pairs)]
+            }],
+        }
+        with open(os.environ["MANIFEST_PATH"], "w", encoding="utf-8") as fh:
+          json.dump(manifest, fh, indent=2)
+          fh.write("\n")
+        print(json.dumps(manifest))
+        PY
+        gcloud storage cp --if-generation-match=0 \
+          "${manifest_path}" \
+          "gs://oss-exit-gate-prod-projects-bucket/dm-pix/pypi/manifests/manifest-${RUN_ID}-${RUN_ATTEMPT}.json"
