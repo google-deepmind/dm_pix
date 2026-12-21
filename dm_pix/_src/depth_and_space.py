@@ -13,11 +13,26 @@
 # limitations under the License.
 """This module provides functions for rearranging blocks of spatial data."""
 
+import numbers
+
 import chex
 import jax
 import jax.numpy as jnp
 
 # DO NOT REMOVE - Logging lib.
+
+
+def _validate_block_size(block_size: int) -> int:
+  """Validates the block size and returns it as a Python integer."""
+  if (
+      isinstance(block_size, bool)
+      or not isinstance(block_size, numbers.Integral)
+      or block_size < 1
+  ):
+    raise ValueError(
+        f"block_size must be an integer >= 1, got {block_size!r}."
+    )
+  return int(block_size)
 
 
 def depth_to_space(inputs: chex.Array, block_size: int) -> chex.Array:
@@ -26,7 +41,7 @@ def depth_to_space(inputs: chex.Array, block_size: int) -> chex.Array:
   Args:
     inputs: Array of shape [H, W, C] or [N, H, W, C]. The number of channels
       (depth dimension) must be divisible by block_size ** 2.
-    block_size: Size of spatial blocks >= 2.
+    block_size: Size of spatial blocks >= 1. A size of 1 is the identity.
 
   Returns:
     For inputs of shape [H, W, C] the output is a reshaped array of shape
@@ -35,6 +50,7 @@ def depth_to_space(inputs: chex.Array, block_size: int) -> chex.Array:
   """
   # DO NOT REMOVE - Logging usage.
 
+  block_size = _validate_block_size(block_size)
   chex.assert_rank(inputs, {3, 4})
   if inputs.ndim == 4:  # Batched case.
     return jax.vmap(depth_to_space, in_axes=(0, None))(inputs, block_size)
@@ -62,7 +78,7 @@ def space_to_depth(inputs: chex.Array, block_size: int) -> chex.Array:
   Args:
     inputs: Array of shape [H, W, C] or [N, H, W, C]. The height and width must
       each be divisible by block_size.
-    block_size: Size of spatial blocks >= 2.
+    block_size: Size of spatial blocks >= 1. A size of 1 is the identity.
 
   Returns:
     For inputs of shape [H, W, C] the output is a reshaped array of shape
@@ -71,6 +87,7 @@ def space_to_depth(inputs: chex.Array, block_size: int) -> chex.Array:
   """
   # DO NOT REMOVE - Logging usage.
 
+  block_size = _validate_block_size(block_size)
   chex.assert_rank(inputs, {3, 4})
   if inputs.ndim == 4:  # Batched case.
     return jax.vmap(space_to_depth, in_axes=(0, None))(inputs, block_size)
