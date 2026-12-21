@@ -709,6 +709,42 @@ class TestCustom(parameterized.TestCase):
     self.assertEqual(result.shape, (2, 3, 6, 6))
 
   @parameterized.named_parameters(
+      ("nhwc", (0, 3, 5, 2), -1, (0, 7, 9, 2)),
+      ("nchw", (0, 2, 3, 5), 1, (0, 2, 7, 9)),
+      ("nchw_negative_axis", (0, 2, 3, 5), -3, (0, 2, 7, 9)),
+  )
+  def test_pad_to_size_preserves_empty_batch(
+      self, shape, channel_axis, expected
+  ):
+    image = jnp.zeros(shape, dtype=jnp.float32)
+    result = augment.pad_to_size(image, 7, 9, channel_axis=channel_axis)
+    self.assertEqual(result.shape, expected)
+
+  @parameterized.named_parameters(
+      ("nhwc", (0, 3, 5, 2), -1, (0, 7, 9, 2)),
+      ("nchw", (0, 2, 3, 5), -3, (0, 2, 7, 9)),
+  )
+  def test_resize_with_crop_or_pad_preserves_empty_batch(
+      self, shape, channel_axis, expected
+  ):
+    image = jnp.zeros(shape, dtype=jnp.float32)
+    result = augment.resize_with_crop_or_pad(
+        image, 7, 9, channel_axis=channel_axis
+    )
+    self.assertEqual(result.shape, expected)
+
+  def test_nonempty_batch_padding_is_unchanged(self):
+    image = jnp.ones((2, 3, 5, 1), dtype=jnp.float32)
+    result = augment.pad_to_size(image, 7, 9)
+    self.assertEqual(result.shape, (2, 7, 9, 1))
+    self.assertEqual(float(jnp.sum(result)), 30.0)
+
+  def test_padding_empty_batch_is_jittable(self):
+    image = jnp.zeros((0, 3, 5, 2), dtype=jnp.float32)
+    result = jax.jit(lambda x: augment.pad_to_size(x, 7, 9))(image)
+    self.assertEqual(result.shape, (0, 7, 9, 2))
+
+  @parameterized.named_parameters(
       ("scalar", 0.0),
       ("0d_array", lambda: jnp.array(0.0)),
       ("1d_array", lambda: jnp.array([0.0])),
