@@ -46,7 +46,7 @@ class DepthAndSpaceTest(chex.TestCase, parameterized.TestCase):
 
   @chex.all_variants
   @parameterized.product(
-      function=(depth_and_space.depth_to_space, depth_and_space.space_to_depth),
+      function_name=("depth_to_space", "space_to_depth"),
       block_size=(
           0,
           -1,
@@ -59,8 +59,10 @@ class DepthAndSpaceTest(chex.TestCase, parameterized.TestCase):
           np.bool_(False),
       ),
   )
-  def test_invalid_block_size(self, function, block_size):
-    transform = self.variant(function, static_argnums=1)
+  def test_invalid_block_size(self, function_name, block_size):
+    transform = self.variant(
+        getattr(depth_and_space, function_name), static_argnums=1
+    )
     inputs = np.ones((4, 4, 4), dtype=np.float32)
     with self.assertRaisesRegex(
         ValueError, "block_size must be an integer >= 1"
@@ -68,22 +70,24 @@ class DepthAndSpaceTest(chex.TestCase, parameterized.TestCase):
       transform(inputs, block_size)
 
   @chex.all_variants
-  @parameterized.parameters(
-      depth_and_space.depth_to_space, depth_and_space.space_to_depth
-  )
-  def test_invalid_block_size_batched(self, function):
-    transform = self.variant(function, static_argnums=1)
+  @parameterized.parameters("depth_to_space", "space_to_depth")
+  def test_invalid_block_size_batched(self, function_name):
+    transform = self.variant(
+        getattr(depth_and_space, function_name), static_argnums=1
+    )
     inputs = np.ones((2, 4, 4, 4), dtype=np.float32)
     with self.assertRaisesRegex(ValueError, "block_size"):
       transform(inputs, 0)
 
   @chex.all_variants
   @parameterized.product(
-      function=(depth_and_space.depth_to_space, depth_and_space.space_to_depth),
+      function_name=("depth_to_space", "space_to_depth"),
       shape=((3, 5, 2), (2, 3, 5, 2)),
   )
-  def test_block_size_one_is_identity(self, function, shape):
-    transform = self.variant(function, static_argnums=1)
+  def test_block_size_one_is_identity(self, function_name, shape):
+    transform = self.variant(
+        getattr(depth_and_space, function_name), static_argnums=1
+    )
     inputs = np.arange(np.prod(shape), dtype=np.int32).reshape(shape)
     np.testing.assert_array_equal(transform(inputs, 1), inputs)
 
