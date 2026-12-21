@@ -625,6 +625,33 @@ class TestCustom(parameterized.TestCase):
     tol = 1e-2 if jax.local_devices()[0].platform == "tpu" else 1e-6
     np.testing.assert_allclose(result, expected, rtol=tol, atol=tol)
 
+  @parameterized.named_parameters(
+      ("oversized_width", (5, 8, 1)),
+      ("oversized_height", (11, 2, 1)),
+      ("oversized_channels", (5, 2, 2)),
+      ("negative_height", (-1, 2, 1)),
+  )
+  def test_random_crop_rejects_invalid_size_in_any_dimension(self, crop_sizes):
+    image = jnp.zeros((10, 3, 1), dtype=jnp.float32)
+    with self.assertRaisesRegex(ValueError, "Crop sizes"):
+      augment.random_crop(jax.random.PRNGKey(0), image, crop_sizes)
+
+  def test_random_crop_rejects_wrong_number_of_dimensions(self):
+    image = jnp.zeros((10, 3, 1), dtype=jnp.float32)
+    with self.assertRaisesRegex(ValueError, "number of crop_sizes"):
+      augment.random_crop(jax.random.PRNGKey(0), image, (2, 2))
+
+  def test_random_crop_matches_jitted_output(self):
+    image = jnp.arange(30, dtype=jnp.float32).reshape((10, 3, 1))
+    key = jax.random.PRNGKey(12)
+    crop_sizes = (5, 2, 1)
+    expected = augment.random_crop(key, image, crop_sizes)
+    actual = jax.jit(augment.random_crop, static_argnums=2)(
+        key, image, crop_sizes
+    )
+    self.assertEqual(actual.shape, crop_sizes)
+    np.testing.assert_array_equal(actual, expected)
+
   @parameterized.product(
       images_list=(_RAND_FLOATS_IN_RANGE, _RAND_FLOATS_OUT_OF_RANGE),
       height=(250, 200),
