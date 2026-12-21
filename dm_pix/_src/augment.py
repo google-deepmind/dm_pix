@@ -994,8 +994,10 @@ def random_crop(
         f"Number of image dims {len(image_shape)} and number of crop_sizes "
         f"{len(crop_sizes)} do not match."
     )
-  if any(size < 0 or size > dimension
-         for size, dimension in zip(crop_sizes, image_shape)):
+  if any(
+      size < 0 or size > dimension
+      for size, dimension in zip(crop_sizes, image_shape)
+  ):
     raise ValueError(
         f"Crop sizes {crop_sizes} must be within image size {image_shape} "
         "in every dimension."
