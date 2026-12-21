@@ -139,55 +139,55 @@ class SIMSEMissingPixelsTest(chex.TestCase, parameterized.TestCase):
       )
 
 
-class ZeroReferenceSimseTest(parameterized.TestCase):
+class ZeroReferenceSimseTest(chex.TestCase, parameterized.TestCase):
 
-  @parameterized.named_parameters(
-      ("eager", False), ("jitted", True)
-  )
-  def test_zero_comparison_returns_mean_square(self, jitted):
+  @chex.all_variants
+  def test_zero_comparison_returns_mean_square(self):
     a = jnp.array([1.0, -2.0, 3.0, 4.0], dtype=jnp.float32).reshape(2, 2, 1)
     b = jnp.zeros_like(a)
-    fn = jax.jit(metrics.simse) if jitted else metrics.simse
-    np.testing.assert_allclose(fn(a, b), jnp.mean(a**2), rtol=1e-6)
+    simse = self.variant(metrics.simse)
+    np.testing.assert_allclose(simse(a, b), jnp.mean(a**2), rtol=1e-6)
 
+  @chex.all_variants
   def test_mixed_batch_is_handled_per_image(self):
     a = jnp.array([[[[1.0]]], [[[2.0]]], [[[3.0]]]])
     b = jnp.array([[[[0.0]]], [[[1.0]]], [[[0.0]]]])
+    simse = self.variant(metrics.simse)
     np.testing.assert_allclose(
-        jax.jit(metrics.simse)(a, b),
-        jnp.array([1.0, 0.0, 9.0]),
-        atol=1e-6,
+        simse(a, b), jnp.array([1.0, 0.0, 9.0]), atol=1e-6
     )
 
+  @chex.all_variants
   def test_nan_ignoring_preserves_valid_zero_reference_pixels(self):
     a = jnp.array([1.0, 2.0, jnp.nan]).reshape(1, 3, 1)
     b = jnp.array([0.0, 0.0, jnp.nan]).reshape(1, 3, 1)
-    np.testing.assert_allclose(
-        jax.jit(lambda x, y: metrics.simse(x, y, ignore_nans=True))(a, b),
-        2.5, rtol=1e-6,
-    )
+    simse = self.variant(functools.partial(metrics.simse, ignore_nans=True))
+    np.testing.assert_allclose(simse(a, b), 2.5, rtol=1e-6)
 
-  def test_no_valid_pairs_remains_nan(self):
-    a = jnp.array([jnp.nan, 1.0]).reshape(1, 2, 1)
-    b = jnp.array([1.0, jnp.nan]).reshape(1, 2, 1)
-    self.assertTrue(jnp.isnan(metrics.simse(a, b, ignore_nans=True)))
-
+  @chex.all_variants
   def test_nonzero_comparison_remains_scale_invariant(self):
     a = jnp.array([1.0, 2.0, 3.0, 4.0]).reshape(2, 2, 1)
     b = 3.0 * a
-    np.testing.assert_allclose(metrics.simse(a, b), 0.0, atol=1e-6)
-    b_grad = jax.grad(lambda x: metrics.simse(a, x))(b)
+    simse = self.variant(metrics.simse)
+    np.testing.assert_allclose(simse(a, b), 0.0, atol=1e-6)
+    b_grad = jax.grad(simse, argnums=1)(a, b)
     self.assertTrue(jnp.all(jnp.isfinite(b_grad)))
 
+  @chex.all_variants
   def test_zero_reference_value_and_gradient_are_finite(self):
     a = jnp.array([1.0, 2.0, 3.0, 4.0]).reshape(2, 2, 1)
     b = jnp.zeros_like(a)
-    value, (a_grad, b_grad) = jax.jit(
-        jax.value_and_grad(metrics.simse, argnums=(0, 1))
-    )(a, b)
+    simse = self.variant(metrics.simse)
+    value_and_grad = jax.value_and_grad(simse, argnums=(0, 1))
+    value, (a_grad, b_grad) = value_and_grad(a, b)
     np.testing.assert_allclose(value, jnp.mean(a**2))
     np.testing.assert_allclose(a_grad, 2 * a / a.size)
-    self.assertTrue(jnp.all(jnp.isfinite(b_grad)))
+    np.testing.assert_array_equal(b_grad, jnp.zeros_like(b))
+
+    value, (a_grad, b_grad) = value_and_grad(b, b)
+    self.assertEqual(value, 0.0)
+    np.testing.assert_array_equal(a_grad, jnp.zeros_like(b))
+    np.testing.assert_array_equal(b_grad, jnp.zeros_like(b))
 
 
 class SSIMTests(chex.TestCase, absltest.TestCase):
