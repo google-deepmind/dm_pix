@@ -171,8 +171,9 @@ def simse(
     # Fit the scale on the same paired pixels used in the numerator and MSE.
     b_squared = jnp.where(jnp.isnan(a), jnp.nan, b_squared)
   b_dot_b = sum_fn(b_squared, axis=(-3, -2, -1), keepdims=True)
-  # A zero comparison image cannot be rescaled; its optimal prediction is
-  # still zero. Avoid 0/0 in both the value and the gradient computation.
+  # Scaling a zero comparison image always predicts zero. The inner jnp.where
+  # keeps the division safe even during backpropagation. The outer jnp.where
+  # selects a scale of zero when the comparison norm is zero.
   nonzero_norm = b_dot_b > 0
   alpha = jnp.where(
       nonzero_norm,
