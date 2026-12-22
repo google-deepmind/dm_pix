@@ -43,13 +43,30 @@ class MSETest(chex.TestCase, absltest.TestCase):
         maxval=1.0,
     )
 
-  def test_float16_mse_with_large_residual(self):
+  @chex.all_variants
+  def test_mse_with_large_residual(self):
+    mse = self.variant(metrics.mse)
     # A single squared residual overflows float16, but its mean fits.
+    for dtype in (jnp.float16, jnp.bfloat16):
+      with self.subTest(dtype=dtype), jax.numpy_dtype_promotion('strict'):
+        image = jnp.array([[[300., 0., 0., 0.]]], dtype=dtype)
+        actual = mse(image, jnp.zeros_like(image))
+        self.assertEqual(actual.dtype, image.dtype)
+        np.testing.assert_array_equal(actual, jnp.array(22500., dtype=dtype))
+
+  @chex.all_variants
+  def test_float16_mse_ignore_nans(self):
+    mse = self.variant(functools.partial(metrics.mse, ignore_nans=True))
+    image = jnp.array([[[300., 0., 0., 0., jnp.nan]]], dtype=jnp.float16)
+    actual = mse(image, jnp.zeros_like(image))
+    np.testing.assert_array_equal(actual, jnp.array(22500., dtype=jnp.float16))
+
+  @chex.all_variants
+  def test_float16_mse_gradient(self):
+    grad = self.variant(jax.grad(metrics.mse))
     image = jnp.array([[[300., 0., 0., 0.]]], dtype=jnp.float16)
-    actual = jax.jit(metrics.mse)(image, jnp.zeros_like(image))
-    expected = metrics.mse(image.astype(jnp.float32), jnp.zeros_like(image))
-    self.assertEqual(actual.dtype, image.dtype)
-    np.testing.assert_array_equal(actual, expected.astype(image.dtype))
+    actual = grad(image, jnp.zeros_like(image))
+    np.testing.assert_array_equal(actual, image / 2)
 
   @chex.all_variants
   def test_psnr_match(self):

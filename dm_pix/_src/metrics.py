@@ -75,8 +75,11 @@ def mse(
   mean_fn = jnp.nanmean if ignore_nans else jnp.mean
   # Square in at least float32 so a finite mean can survive large residuals.
   dtype = jnp.result_type(a, b)
-  compute_dtype = jnp.promote_types(dtype, jnp.float32)
-  residual = a.astype(compute_dtype) - b.astype(compute_dtype)
+  compute_dtype = jnp.float32 if jnp.finfo(dtype).bits < 32 else dtype
+  residual = (
+      jnp.asarray(a, dtype=compute_dtype)
+      - jnp.asarray(b, dtype=compute_dtype)
+  )
   return mean_fn(jnp.square(residual), axis=(-3, -2, -1)).astype(dtype)
 
 
