@@ -73,7 +73,14 @@ def mse(
   chex.assert_type([a, b], float)
   chex.assert_equal_shape([a, b])
   mean_fn = jnp.nanmean if ignore_nans else jnp.mean
-  return mean_fn(jnp.square(a - b), axis=(-3, -2, -1))  # pyrefly: ignore[unsupported-operation]
+  # Square in at least float32 so a finite mean can survive large residuals.
+  dtype = jnp.result_type(a, b)
+  compute_dtype = jnp.float32 if jnp.finfo(dtype).bits < 32 else dtype
+  residual = (
+      jnp.asarray(a, dtype=compute_dtype)
+      - jnp.asarray(b, dtype=compute_dtype)
+  )
+  return mean_fn(jnp.square(residual), axis=(-3, -2, -1)).astype(dtype)
 
 
 def psnr(
