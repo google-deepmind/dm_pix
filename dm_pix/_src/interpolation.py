@@ -210,8 +210,12 @@ def flat_nd_linear_interpolate_constant(
     is_in_bounds = jnp.logical_and(is_in_bounds,
                                    coordinates[dim] <= dim_size - 1)  # pyrefly: ignore[bad-index]
 
-  return flat_nd_linear_interpolate(
+  samples = flat_nd_linear_interpolate(
       volume,
       coordinates,
       unflattened_vol_shape=unflattened_vol_shape
-  ) * is_in_bounds + (1. - is_in_bounds) * cval  # pyrefly: ignore[unsupported-operation]
+  )
+  # A zero weight cannot mask a NaN or infinite fill. Keep the floating
+  # promotion of the original mask for integer volumes and integer fills.
+  dtype = jnp.result_type(samples, cval, 1.)
+  return jnp.where(is_in_bounds, samples.astype(dtype), cval)
