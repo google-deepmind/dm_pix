@@ -171,6 +171,11 @@ def simse(
   chex.assert_type([a, b], float)
   chex.assert_equal_shape([a, b])
 
+  # Both the products and their sums can overflow before fitting the scale.
+  dtype = jnp.result_type(a, b)
+  compute_dtype = jnp.float32 if jnp.finfo(dtype).bits < 32 else dtype
+  a = jnp.asarray(a, dtype=compute_dtype)
+  b = jnp.asarray(b, dtype=compute_dtype)
   sum_fn = jnp.nansum if ignore_nans else jnp.sum
   a_dot_b = sum_fn((a * b), axis=(-3, -2, -1), keepdims=True)
   b_squared = b * b
@@ -187,7 +192,7 @@ def simse(
       a_dot_b / jnp.where(nonzero_norm, b_dot_b, 1.0),
       0.0,
   )
-  return mse(a, alpha * b, ignore_nans=ignore_nans)
+  return mse(a, alpha * b, ignore_nans=ignore_nans).astype(dtype)
 
 
 def ssim(
