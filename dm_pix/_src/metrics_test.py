@@ -69,14 +69,15 @@ class MSETest(chex.TestCase, absltest.TestCase):
     np.testing.assert_array_equal(actual, image / 2)
 
   @chex.all_variants
-  def test_simse_float16_large_dot_product(self):
+  def test_simse_low_precision_large_dot_product(self):
     simse = self.variant(metrics.simse)
     # Each product fits in float16, but the sum of 65536 ones does not.
-    image = jnp.ones((256, 256, 1), dtype=jnp.float16)
-    with jax.numpy_dtype_promotion("strict"):
-      actual = simse(image, image)
-    self.assertEqual(actual.dtype, image.dtype)
-    np.testing.assert_array_equal(actual, jnp.array(0., dtype=image.dtype))
+    for dtype in (jnp.float16, jnp.bfloat16):
+      with self.subTest(dtype=dtype), jax.numpy_dtype_promotion("strict"):
+        image = jnp.ones((256, 256, 1), dtype=dtype)
+        actual = simse(image, image)
+        self.assertEqual(actual.dtype, image.dtype)
+        np.testing.assert_array_equal(actual, jnp.array(0., dtype=image.dtype))
 
   @chex.all_variants
   def test_simse_float16_large_products_ignore_nans(self):
@@ -84,7 +85,9 @@ class MSETest(chex.TestCase, absltest.TestCase):
     a = jnp.array([[[300., 400., jnp.nan]]], dtype=jnp.float16)
     b = jnp.array([[[300., 300., 8.]]], dtype=jnp.float16)
     # The two valid predictions scale to 350.
-    np.testing.assert_array_equal(simse(a, b), jnp.array(2500., dtype=a.dtype))
+    actual = simse(a, b)
+    self.assertEqual(actual.dtype, a.dtype)
+    np.testing.assert_array_equal(actual, jnp.array(2500., dtype=a.dtype))
 
   @chex.all_variants
   def test_psnr_match(self):

@@ -192,7 +192,7 @@ def simse(
       a_dot_b / jnp.where(nonzero_norm, b_dot_b, 1.0),
       0.0,
   )
-  return mse(a, alpha * b, ignore_nans=ignore_nans).astype(dtype)
+  return jnp.asarray(mse(a, alpha * b, ignore_nans=ignore_nans), dtype=dtype)
 
 
 def ssim(
