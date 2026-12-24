@@ -535,7 +535,8 @@ def _gaussian_blur(
   kernel_size_ = 2 * radius + 1
   x = jnp.arange(-radius, radius + 1).astype(jnp.float32)
   blur_filter = jnp.exp(-(x**2) / (2.0 * sigma**2))
-  blur_filter = blur_filter / jnp.sum(blur_filter)
+  # The convolution requires the kernel to have the same dtype as the image.
+  blur_filter = (blur_filter / jnp.sum(blur_filter)).astype(image.dtype)
   blur_v = jnp.reshape(blur_filter, [kernel_size_, 1, 1, 1])
   blur_h = jnp.reshape(blur_filter, [1, kernel_size_, 1, 1])
   blur_h = jnp.tile(blur_h, [1, 1, 1, num_channels])
