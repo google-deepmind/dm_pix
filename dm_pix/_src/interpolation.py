@@ -172,7 +172,7 @@ def flat_nd_linear_interpolate_constant(
     volume: chex.Array,
     coordinates: chex.Array,
     *,
-    cval: Optional[float] = 0.,
+    cval: float = 0.,
     unflattened_vol_shape: Optional[Sequence[int]] = None,
 ) -> chex.Array:
   """Maps volume by interpolation and returns a constant outside boundaries.
@@ -218,4 +218,8 @@ def flat_nd_linear_interpolate_constant(
   # A zero weight cannot mask a NaN or infinite fill. Keep the floating
   # promotion of the original mask for integer volumes and integer fills.
   dtype = jnp.result_type(samples, cval, 1.)
-  return jnp.where(is_in_bounds, samples.astype(dtype), cval)
+  return jnp.where(
+      is_in_bounds,
+      jnp.asarray(samples, dtype=dtype),
+      jnp.asarray(cval, dtype=dtype),
+  )

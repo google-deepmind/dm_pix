@@ -153,7 +153,8 @@ class InterpolationTest(chex.TestCase, parameterized.TestCase):
 
   @chex.all_variants
   def test_nonfinite_fill_only_affects_outside_samples(self):
-    interpolate = self.variant(interpolation.flat_nd_linear_interpolate_constant)
+    interpolate = self.variant(
+        interpolation.flat_nd_linear_interpolate_constant)
     volume = jnp.array([2., 4.])
     coordinates = jnp.array([[-1., 0., 0.5, 1., 2.]])
     for fill in (np.nan, np.inf, -np.inf):
@@ -163,13 +164,15 @@ class InterpolationTest(chex.TestCase, parameterized.TestCase):
 
   @chex.all_variants
   def test_nonfinite_boundary_does_not_override_constant_fill(self):
-    interpolate = self.variant(interpolation.flat_nd_linear_interpolate_constant)
+    interpolate = self.variant(
+        interpolation.flat_nd_linear_interpolate_constant)
     actual = interpolate(jnp.array([jnp.nan, 2.]), jnp.array([[-0.5]]), cval=7.)
     np.testing.assert_array_equal(actual, [7.])
 
   @chex.all_variants
   def test_constant_integer_fill_preserves_float_promotion(self):
-    interpolate = self.variant(interpolation.flat_nd_linear_interpolate_constant)
+    interpolate = self.variant(
+        interpolation.flat_nd_linear_interpolate_constant)
     actual = interpolate(jnp.array([2, 4]), jnp.array([[0.5, 2.]]), cval=-1)
     self.assertTrue(jnp.issubdtype(actual.dtype, jnp.floating))
     np.testing.assert_array_equal(actual, [3., -1.])
