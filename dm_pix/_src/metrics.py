@@ -227,7 +227,8 @@ def ssim(
     a: First image (or set of images).
     b: Second image (or set of images).
     max_val: The maximum magnitude that `a` or `b` can have.
-    filter_size: Window size (>= 1). Image dims must be at least this small.
+    filter_size: Window size (>= 1). Image height and width must be at least
+      this large. Ignored if `filter_fn` is given.
     filter_sigma: The bandwidth of the Gaussian used for filtering (> 0.).
     k1: One of the SSIM dampening parameters (> 0.).
     k2: One of the SSIM dampening parameters (> 0.).
@@ -240,6 +241,10 @@ def ssim(
 
   Returns:
     Each image's mean SSIM, or a tensor of individual values if `return_map`.
+
+  Raises:
+    ValueError: If `filter_fn` is None and the image height or width is smaller
+      than `filter_size`.
   """
   # DO NOT REMOVE - Logging usage.
 
@@ -248,6 +253,15 @@ def ssim(
   chex.assert_equal_shape([a, b])
 
   if filter_fn is None:
+    # `jnp.convolve` swaps its arguments if the filter is longer than the image,
+    # which would silently return a wrong score.
+    height, width = a.shape[-3:-1]
+    if min(height, width) < int(filter_size):
+      raise ValueError(
+          f"Image height and width must be at least filter_size {filter_size}, "
+          f"got {height}x{width}."
+      )
+
     # Construct a 1D Gaussian blur filter.
     hw = filter_size // 2
     shift = (2 * hw - filter_size + 1) / 2

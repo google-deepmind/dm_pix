@@ -323,6 +323,32 @@ class SSIMTests(chex.TestCase, absltest.TestCase):
     np.testing.assert_allclose(ssim, -np.ones_like(ssim), atol=1e-5, rtol=1e-5)
 
   @chex.all_variants
+  @parameterized.parameters(
+      ((10, 12, 3),),
+      ((12, 10, 3),),
+      ((2, 10, 12, 3),),
+      ((2, 12, 10, 3),),
+  )
+  def test_ssim_rejects_images_smaller_than_filter(self, shape):
+    img = jnp.zeros(shape)
+    with self.assertRaisesRegex(ValueError, "at least filter_size 11"):
+      self.variant(metrics.ssim)(img, img)
+
+  @chex.all_variants
+  def test_ssim_accepts_images_as_large_as_filter(self):
+    img = jnp.zeros((11, 11, 3))
+    ssim_fn = self.variant(functools.partial(metrics.ssim, return_map=True))
+    self.assertEqual(ssim_fn(img, img).shape, (1, 1, 3))
+
+  @chex.all_variants
+  def test_ssim_custom_filter_ignores_filter_size(self):
+    img = jnp.zeros((4, 4, 3))
+    ssim_fn = self.variant(
+        functools.partial(metrics.ssim, filter_fn=_mean_filter)
+    )
+    np.testing.assert_allclose(ssim_fn(img, img), 1.0)
+
+  @chex.all_variants
   def test_ssim_finite_grad(self):
     """Test that SSIM produces a finite gradient on large flat regions."""
     img = np.zeros((64, 64, 3))
