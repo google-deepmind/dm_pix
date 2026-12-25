@@ -64,7 +64,11 @@ def rgb_to_hsv(
   """
   # DO NOT REMOVE - Logging usage.
 
-  eps = jnp.finfo(image_rgb.dtype).eps
+  # Flush tiny values to zero to keep the gradients finite. bfloat16 has the
+  # exponent range of float32 and can use the same threshold. Its own epsilon is
+  # larger than 1 / 255 and would flush visible values.
+  dtype = image_rgb.dtype
+  eps = jnp.finfo(jnp.float32 if dtype == jnp.bfloat16 else dtype).eps
   image_rgb = jnp.where(jnp.abs(image_rgb) < eps, 0., image_rgb)
   red, green, blue = split_channels(image_rgb, channel_axis)
   return jnp.stack(
