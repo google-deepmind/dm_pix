@@ -55,6 +55,23 @@ class MSETest(chex.TestCase, absltest.TestCase):
         np.testing.assert_array_equal(actual, jnp.array(22500., dtype=dtype))
 
   @chex.all_variants
+  def test_float16_rmse_extreme_residuals(self):
+    rmse = self.variant(metrics.rmse)
+    # Squaring these values in float16 would give zero and infinity.
+    image = jnp.array([1e-4, 300.], dtype=jnp.float16).reshape(2, 1, 1, 1)
+    actual = rmse(image, jnp.zeros_like(image))
+    self.assertEqual(actual.dtype, image.dtype)
+    np.testing.assert_array_equal(actual, image[:, 0, 0, 0])
+
+  @chex.all_variants
+  def test_float16_psnr_small_residual(self):
+    psnr = self.variant(functools.partial(metrics.psnr, ignore_nans=True))
+    image = jnp.array([[[1e-4, jnp.nan]]], dtype=jnp.float16)
+    actual = psnr(image, jnp.zeros_like(image))
+    self.assertEqual(actual.dtype, image.dtype)
+    np.testing.assert_allclose(actual, 80., atol=0.01)
+
+  @chex.all_variants
   def test_float16_mse_ignore_nans(self):
     mse = self.variant(functools.partial(metrics.mse, ignore_nans=True))
     image = jnp.array([[[300., 0., 0., 0., jnp.nan]]], dtype=jnp.float16)

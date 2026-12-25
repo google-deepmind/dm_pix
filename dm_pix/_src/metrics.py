@@ -72,6 +72,11 @@ def mse(
   chex.assert_rank([a, b], {3, 4})
   chex.assert_type([a, b], float)
   chex.assert_equal_shape([a, b])
+  return _mse(a, b, ignore_nans=ignore_nans).astype(jnp.result_type(a, b))
+
+
+def _mse(a: chex.Array, b: chex.Array, *, ignore_nans: bool) -> chex.Array:
+  """Keeps the mean in the computation dtype until the final metric is known."""
   mean_fn = jnp.nanmean if ignore_nans else jnp.mean
   # Square in at least float32 so a finite mean can survive large residuals.
   dtype = jnp.result_type(a, b)
@@ -80,7 +85,7 @@ def mse(
       jnp.asarray(a, dtype=compute_dtype)
       - jnp.asarray(b, dtype=compute_dtype)
   )
-  return mean_fn(jnp.square(residual), axis=(-3, -2, -1)).astype(dtype)
+  return mean_fn(jnp.square(residual), axis=(-3, -2, -1))
 
 
 def psnr(
@@ -107,7 +112,8 @@ def psnr(
   chex.assert_rank([a, b], {3, 4})
   chex.assert_type([a, b], float)
   chex.assert_equal_shape([a, b])
-  return -10.0 * jnp.log(mse(a, b, ignore_nans=ignore_nans)) / jnp.log(10.0)
+  error = _mse(a, b, ignore_nans=ignore_nans)
+  return (-10.0 * jnp.log(error) / jnp.log(10.0)).astype(jnp.result_type(a, b))
 
 
 def rmse(
@@ -131,7 +137,8 @@ def rmse(
   chex.assert_rank([a, b], {3, 4})
   chex.assert_type([a, b], float)
   chex.assert_equal_shape([a, b])
-  return jnp.sqrt(mse(a, b, ignore_nans=ignore_nans))
+  error = _mse(a, b, ignore_nans=ignore_nans)
+  return jnp.sqrt(error).astype(jnp.result_type(a, b))
 
 
 def simse(
