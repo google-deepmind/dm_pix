@@ -855,6 +855,18 @@ class TestCustom(parameterized.TestCase):
       result = augment.gaussian_blur(image, sigma=sigma, kernel_size=3)
       np.testing.assert_allclose(result, expected, rtol=1e-6, atol=1e-6)
 
+  def test_gaussian_blur_non_float32_image(self):
+    image = jax.random.uniform(jax.random.PRNGKey(0), shape=(6, 6, 3))
+    expected = augment.gaussian_blur(image, sigma=1.0, kernel_size=3)
+    with jax.enable_x64(True):
+      for dtype in (jnp.float16, jnp.float64):
+        with self.subTest(dtype=dtype):
+          result = augment.gaussian_blur(
+              image.astype(dtype), sigma=1.0, kernel_size=3
+          )
+          self.assertEqual(result.dtype, dtype)
+          np.testing.assert_allclose(result, expected, rtol=1e-2)
+
   def test_negative_scalar_sigma_for_gaussian_blur(self):
     image = jnp.zeros((4, 4, 3))
     with self.assertRaises(AssertionError):
