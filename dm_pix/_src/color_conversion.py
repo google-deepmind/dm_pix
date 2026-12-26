@@ -220,8 +220,10 @@ def rgb_to_hsl(
       )
       % 1,
   )
+  # Near white, c_sum can round to 2 even when the channels differ.
+  distance_to_white = (1 - c_max) + (1 - c_min)
   saturation_denominator = jnp.where(
-      mask, 1.0, 2 * eps + jnp.where(c_sum <= 1, c_sum, 2 - c_sum)
+      mask, 1.0, 2 * eps + jnp.where(c_sum <= 1, c_sum, distance_to_white)
   )
   s = jnp.where(mask, 0, (c_diff + eps) / saturation_denominator)
   l = c_sum / 2

@@ -192,6 +192,20 @@ class ColorConversionTest(
 
   @chex.all_variants
   @parameterized.named_parameters(
+      ("float16", jnp.float16),
+      ("bfloat16", jnp.bfloat16),
+  )
+  def test_rgb_to_hsl_near_white(self, dtype):
+    # The largest value below 1 and 1 can add up to exactly 2.
+    near_white = jnp.nextafter(dtype(1), dtype(0))
+    rgb = jnp.array([[[1, near_white, near_white], [1, 1, 1]]], dtype=dtype)
+    hsl = self.variant(color_conversion.rgb_to_hsl)(rgb)
+    self.assertTrue(jnp.all(jnp.isfinite(hsl)))
+    self.assertTrue(jnp.all((hsl >= 0) & (hsl <= 1)))
+    np.testing.assert_allclose(hsl[..., 1], [[1, 0]], atol=1e-3)
+
+  @chex.all_variants
+  @parameterized.named_parameters(
       ("black", 0, 0.000001),
       ("white", 0.999999, 1),
   )
