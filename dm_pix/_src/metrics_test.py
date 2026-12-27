@@ -239,6 +239,18 @@ class ZeroReferenceSimseTest(chex.TestCase, parameterized.TestCase):
 class SSIMTests(chex.TestCase, absltest.TestCase):
 
   @chex.all_variants
+  def test_ssim_low_precision_constant_images(self):
+    ssim = self.variant(metrics.ssim)
+    for dtype in (jnp.float16, jnp.bfloat16):
+      with self.subTest(dtype=dtype):
+        a = jnp.full((11, 11, 1), 0.875, dtype=dtype)
+        b = jnp.full_like(a, 0.9)
+        # Constant images have zero variance. Only luminance contributes.
+        x, y = float(a[0, 0, 0]), float(b[0, 0, 0])
+        expected = (2 * x * y + 0.01**2) / (x**2 + y**2 + 0.01**2)
+        np.testing.assert_allclose(ssim(a, b), expected, atol=5e-4)
+
+  @chex.all_variants
   def test_ssim_golden(self):
     """Test that the SSIM implementation matches the Tensorflow version."""
 

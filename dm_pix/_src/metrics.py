@@ -248,6 +248,13 @@ def ssim(
   chex.assert_equal_shape([a, b])
 
   if filter_fn is None:
+    # Form second moments at the filter precision. Rounding the products
+    # first can give constant images a nonzero variance.
+    if jnp.finfo(a.dtype).bits < 32:
+      a = jnp.asarray(a, dtype=jnp.float32)
+    if jnp.finfo(b.dtype).bits < 32:
+      b = jnp.asarray(b, dtype=jnp.float32)
+
     # Construct a 1D Gaussian blur filter.
     hw = filter_size // 2
     shift = (2 * hw - filter_size + 1) / 2
