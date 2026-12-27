@@ -246,6 +246,17 @@ class InterpolationTest(chex.TestCase, parameterized.TestCase):
     np.testing.assert_allclose(derivative, jnp.sum(slopes), atol=1e-7)
 
   @chex.all_variants
+  @parameterized.parameters((jnp.bfloat16, 256), (jnp.float16, 2048))
+  def test_low_precision_coordinate_gradient(self, dtype, index):
+    slope = 1 / (2 * index)
+    volume = jnp.arange(2 * index, dtype=jnp.float32) * slope
+    coordinates = jnp.array([[index, index + 2]], dtype=dtype)
+    fn = self.variant(interpolation.flat_nd_linear_interpolate)
+
+    gradient = jax.grad(lambda x: fn(volume, x).sum())(coordinates)
+    np.testing.assert_array_equal(gradient, jnp.full_like(coordinates, slope))
+
+  @chex.all_variants
   @parameterized.parameters("nearest", "constant")
   def test_identity_affine_translation_has_gradient(self, mode):
     rows, columns = jnp.indices((5, 5), dtype=jnp.float32)

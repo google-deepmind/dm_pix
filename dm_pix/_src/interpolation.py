@@ -43,6 +43,9 @@ def _make_linear_interpolation_indices_nd(
   Returns:
     The lower and upper indices of `coordinates` and their weights.
   """
+  # Keep adjacent indices and their weight gradients distinct in low precision.
+  if coordinates.dtype in (jnp.float16, jnp.bfloat16):
+    coordinates = coordinates.astype(jnp.float32)
   lower = jnp.floor(coordinates).astype(jnp.int32)
   upper = (jnp.floor(coordinates) + 1).astype(jnp.int32)
   weights = coordinates - lower
