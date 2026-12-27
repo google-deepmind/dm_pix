@@ -809,6 +809,10 @@ def rotate(
   c = jnp.cos(angle)
   s = jnp.sin(angle)
   matrix = jnp.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+  # Rounding leaves e.g. sin(pi) slightly off zero, which moves edge samples out
+  # of bounds. Remove such residues, but keep the gradient of the angle.
+  is_residue = jnp.abs(matrix) < jnp.finfo(matrix.dtype).eps * jnp.abs(angle)
+  matrix -= jax.lax.stop_gradient(jnp.where(is_residue, matrix, 0))
 
   # Use the offset to place the rotation at the image center. The matrix and
   # offset are expressed in HWC order, so the center is computed in that order.
