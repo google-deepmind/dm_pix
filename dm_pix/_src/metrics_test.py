@@ -170,6 +170,19 @@ class SIMSEMissingPixelsTest(chex.TestCase, parameterized.TestCase):
     self.assertTrue(jnp.isnan(simse(a, b)))
 
   @chex.all_variants
+  def test_gradients_use_only_paired_pixels(self):
+    a = jnp.array([0.75, 0.25, jnp.nan, 0.5]).reshape(1, 4, 1)
+    b = jnp.array([0.5, 0.5, 0.75, jnp.nan]).reshape(1, 4, 1)
+    simse = self.variant(functools.partial(metrics.simse, ignore_nans=True))
+    a_grad, b_grad = jax.grad(simse, argnums=(0, 1))(a, b)
+
+    # The fitted scale is 1. Removing either unpaired pixel must leave the
+    # gradients at the two paired pixels unchanged.
+    expected = jnp.array([0.25, -0.25, 0., 0.]).reshape(a.shape)
+    np.testing.assert_array_equal(a_grad, expected)
+    np.testing.assert_array_equal(b_grad, -expected)
+
+  @chex.all_variants
   def test_finite_input_gradients_are_unchanged(self):
     a = jnp.linspace(0.1, 0.9, 12).reshape((2, 3, 2))
     b = jnp.linspace(0.8, 0.2, 12).reshape((2, 3, 2))
