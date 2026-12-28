@@ -596,7 +596,7 @@ def rot90(
 def solarize(image: chex.Array, threshold: chex.Numeric) -> chex.Array:
   """Applies solarization to an image.
 
-  All values above a given threshold will be inverted.
+  Values at or above the threshold are inverted.
 
   Args:
     image: an RGB image, given as a [0-1] float tensor.
@@ -607,6 +607,8 @@ def solarize(image: chex.Array, threshold: chex.Numeric) -> chex.Array:
   """
   # DO NOT REMOVE - Logging usage.
 
+  # Use JAX's dtype promotion for the comparison even with NumPy inputs.
+  image = jnp.asarray(image)
   return jnp.where(image < threshold, image, 1. - image)
 
 
