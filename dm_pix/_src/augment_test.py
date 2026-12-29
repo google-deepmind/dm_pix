@@ -626,6 +626,19 @@ class TestCustom(parameterized.TestCase):
     np.testing.assert_allclose(result, expected, rtol=tol, atol=tol)
 
   @parameterized.named_parameters(
+      ("left_right", augment.random_flip_left_right, 1),
+      ("up_down", augment.random_flip_up_down, 0),
+  )
+  def test_random_flip_integer_probabilities(self, flip, axis):
+    key = jax.random.PRNGKey(0)
+    image = jnp.linspace(0., 1., 6).reshape(2, 3, 1)
+    for apply in (flip, jax.jit(flip)):
+      np.testing.assert_array_equal(apply(key, image, probability=0), image)
+      np.testing.assert_array_equal(
+          apply(key, image, probability=1), jnp.flip(image, axis=axis)
+      )
+
+  @parameterized.named_parameters(
       ("oversized_width", (5, 8, 1)),
       ("oversized_height", (11, 2, 1)),
       ("oversized_channels", (5, 2, 2)),

@@ -828,6 +828,13 @@ def rotate(
   )
 
 
+def _sample_flip(key: chex.PRNGKey, probability: chex.Numeric) -> chex.Array:
+  # Bernoulli requires a floating-point probability even for 0 and 1.
+  if jnp.issubdtype(jnp.result_type(probability), jnp.integer):
+    probability = jnp.asarray(probability, dtype=float)
+  return jax.random.bernoulli(key=key, p=probability)
+
+
 def random_flip_left_right(
     key: chex.PRNGKey,
     image: chex.Array,
@@ -850,7 +857,7 @@ def random_flip_left_right(
   """
   # DO NOT REMOVE - Logging usage.
 
-  should_transform = jax.random.bernoulli(key=key, p=probability)
+  should_transform = _sample_flip(key, probability)
   return jax.lax.cond(
       should_transform,
       lambda x: flip_left_right(x, channel_axis=channel_axis),
@@ -881,7 +888,7 @@ def random_flip_up_down(
   """
   # DO NOT REMOVE - Logging usage.
 
-  should_transform = jax.random.bernoulli(key=key, p=probability)
+  should_transform = _sample_flip(key, probability)
   return jax.lax.cond(
       should_transform,
       lambda x: flip_up_down(x, channel_axis=channel_axis),
