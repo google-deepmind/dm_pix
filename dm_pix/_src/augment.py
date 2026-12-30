@@ -242,11 +242,14 @@ def elastic_deformation(
       order=order,
       cval=cval,
   )
-  transformed_image = jnp.concatenate([
-      interpolate_function(
-          image[..., channel, jnp.newaxis], jnp.asarray(meshgrid))  # pyrefly: ignore[bad-index]
-      for channel in range(image.shape[-1])
-  ], axis=-1)
+  coordinates = jnp.asarray(meshgrid)
+
+  # Trace interpolation once using the same displacement field for all channels.
+  def interpolate_channel(channel):
+    return interpolate_function(channel[..., None], coordinates)[..., 0]
+
+  transformed_image = jax.vmap(
+      interpolate_channel, in_axes=-1, out_axes=-1)(image)
 
   if channel_axis != -1:  # Set channel axis back to original index.
     transformed_image = jnp.moveaxis(
