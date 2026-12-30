@@ -30,18 +30,18 @@ def _create_test_images(shape):
 class PatchTest(chex.TestCase, parameterized.TestCase):
 
   @chex.all_variants
-  def test_empty_patch_grid(self):
+  @parameterized.named_parameters(
+      ('empty_batch', (0, 4, 5, 3), (0, 2, 3, 27)),
+      ('empty_height', (1, 2, 5, 3), (1, 0, 3, 27)),
+  )
+  def test_empty_patch_grid(self, shape, expected):
     extract = self.variant(functools.partial(
         patch.extract_patches,
         sizes=(1, 3, 3, 1),
         strides=(1, 1, 1, 1),
         rates=(1, 1, 1, 1),
     ))
-    for shape, expected in (
-        ((0, 4, 5, 3), (0, 2, 3, 27)),
-        ((1, 2, 5, 3), (1, 0, 3, 27)),
-    ):
-      self.assertEqual(extract(_create_test_images(shape)).shape, expected)
+    self.assertEqual(extract(_create_test_images(shape)).shape, expected)
 
   @chex.all_variants
   @parameterized.named_parameters(
