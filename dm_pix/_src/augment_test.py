@@ -578,6 +578,20 @@ class TestJit(_ImageAugmentationTest):
 class TestCustom(parameterized.TestCase):
   """Tests custom logic that is not covered by reference functions."""
 
+  @parameterized.parameters((np.float32, np.float64), (np.float16, np.float32))
+  def test_solarize_mixed_precision(self, image_dtype, threshold_dtype):
+    image = np.array([[[0.125, 0.25, 0.625]]], dtype=image_dtype)
+    threshold = np.asarray(np.nextafter(0.25, 1., dtype=threshold_dtype))
+    # Only a float64 threshold with x64 disabled rounds back to 0.25.
+    rounded = threshold_dtype == np.float64 and not jax.config.x64_enabled
+    expected = np.array(
+        [[[0.125, 0.75 if rounded else 0.25, 0.375]]], dtype=image_dtype
+    )
+    for solarize in (augment.solarize, jax.jit(augment.solarize)):
+      result = solarize(image, threshold)
+      self.assertEqual(result.dtype, image.dtype)
+      np.testing.assert_array_equal(result, expected)
+
   @parameterized.product(
       shape_and_axis=(
           ((5, 7, 3), 2),
