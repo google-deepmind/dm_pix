@@ -38,6 +38,9 @@ extras = [
     "jaxlib>=0.1.69",
 ]
 test = [
+    # Remove once a TensorFlow release includes the NumPy 2.6 np.issubdtype fix:
+    # https://github.com/tensorflow/tensorflow/commit/3c0eaed4a3
+    "numpy<2.6",
     "scipy",
     "tensorflow",
     "pytest-xdist",
