@@ -44,6 +44,24 @@ class MSETest(chex.TestCase, absltest.TestCase):
     )
 
   @chex.all_variants
+  def test_mae_with_large_residual(self):
+    mae = self.variant(metrics.mae)
+    # The first difference overflows float16, but the image mean fits.
+    a = jnp.array([[[[40000., 0.]]], [[[0., 6.]]]], dtype=jnp.float16)
+    b = jnp.array([[[[-40000., 0.]]], [[[2., 2.]]]], dtype=jnp.float16)
+    actual = mae(a, b)
+    self.assertEqual(actual.dtype, a.dtype)
+    np.testing.assert_array_equal(actual, jnp.array([40000., 3.], dtype=a.dtype))
+
+  @chex.all_variants
+  def test_mae_with_large_residual_ignore_nans(self):
+    mae = self.variant(functools.partial(metrics.mae, ignore_nans=True))
+    a = jnp.array([[[40000., 0., jnp.nan]]], dtype=jnp.float16)
+    actual = mae(a, -a)
+    self.assertEqual(actual.dtype, a.dtype)
+    np.testing.assert_array_equal(actual, jnp.array(40000., dtype=a.dtype))
+
+  @chex.all_variants
   def test_mse_with_large_residual(self):
     mse = self.variant(metrics.mse)
     # A single squared residual overflows float16, but its mean fits.
