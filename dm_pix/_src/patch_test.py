@@ -31,6 +31,20 @@ class PatchTest(chex.TestCase, parameterized.TestCase):
 
   @chex.all_variants
   @parameterized.named_parameters(
+      ('empty_batch', (0, 4, 5, 3), (0, 2, 3, 27)),
+      ('empty_height', (1, 2, 5, 3), (1, 0, 3, 27)),
+  )
+  def test_empty_patch_grid(self, shape, expected):
+    extract = self.variant(functools.partial(
+        patch.extract_patches,
+        sizes=(1, 3, 3, 1),
+        strides=(1, 1, 1, 1),
+        rates=(1, 1, 1, 1),
+    ))
+    self.assertEqual(extract(_create_test_images(shape)).shape, expected)
+
+  @chex.all_variants
+  @parameterized.named_parameters(
       ('padding_valid', 'VALID'),
       ('padding_same', 'SAME'),
   )

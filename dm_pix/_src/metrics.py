@@ -261,34 +261,15 @@ def ssim(
 
     filter_fn_vmap = jax.vmap(filter_fn_1)
 
-    # Apply the vectorized filter along the y axis.
-    def filter_fn_y(z):
-      z_flat = jnp.moveaxis(z, -3, -1).reshape((-1, z.shape[-3]))
-      z_filtered_shape = ((z.shape[-4],) if z.ndim == 4 else ()) + (
-          z.shape[-2],
-          z.shape[-1],
-          -1,
-      )
-      z_filtered = jnp.moveaxis(
-          filter_fn_vmap(z_flat).reshape(z_filtered_shape), -1, -3
-      )
-      return z_filtered
-
-    # Apply the vectorized filter along the x axis.
-    def filter_fn_x(z):
-      z_flat = jnp.moveaxis(z, -2, -1).reshape((-1, z.shape[-2]))
-      z_filtered_shape = ((z.shape[-4],) if z.ndim == 4 else ()) + (
-          z.shape[-3],
-          z.shape[-1],
-          -1,
-      )
-      z_filtered = jnp.moveaxis(
-          filter_fn_vmap(z_flat).reshape(z_filtered_shape), -1, -2
-      )
-      return z_filtered
+    def filter_axis(z, axis):
+      moved = jnp.moveaxis(z, axis, -1)
+      filtered = filter_fn_vmap(moved.reshape((-1, moved.shape[-1])))
+      # The filtered length cannot be inferred from an empty batch.
+      shaped = filtered.reshape(moved.shape[:-1] + filtered.shape[-1:])
+      return jnp.moveaxis(shaped, -1, axis)
 
     # Apply the blur in both x and y.
-    filter_fn = lambda z: filter_fn_y(filter_fn_x(z))
+    filter_fn = lambda z: filter_axis(filter_axis(z, -2), -3)
 
   mu0 = filter_fn(a)
   mu1 = filter_fn(b)

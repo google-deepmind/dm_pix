@@ -239,6 +239,14 @@ class ZeroReferenceSimseTest(chex.TestCase, parameterized.TestCase):
 class SSIMTests(chex.TestCase, absltest.TestCase):
 
   @chex.all_variants
+  def test_empty_batch(self):
+    images = jnp.zeros((0, 12, 15, 3))
+    score = self.variant(metrics.ssim)
+    score_map = self.variant(functools.partial(metrics.ssim, return_map=True))
+    self.assertEqual(score(images, images).shape, (0,))
+    self.assertEqual(score_map(images, images).shape, (0, 2, 5, 3))
+
+  @chex.all_variants
   def test_ssim_golden(self):
     """Test that the SSIM implementation matches the Tensorflow version."""
 
