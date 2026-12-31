@@ -176,13 +176,15 @@ def simse(
   compute_dtype = jnp.float32 if jnp.finfo(dtype).bits < 32 else dtype
   a = jnp.asarray(a, dtype=compute_dtype)
   b = jnp.asarray(b, dtype=compute_dtype)
-  sum_fn = jnp.nansum if ignore_nans else jnp.sum
-  a_dot_b = sum_fn((a * b), axis=(-3, -2, -1), keepdims=True)
-  b_squared = b * b
+  paired = None
   if ignore_nans:
-    # Fit the scale on the same paired pixels used in the numerator and MSE.
-    b_squared = jnp.where(jnp.isnan(a), jnp.nan, b_squared)
-  b_dot_b = sum_fn(b_squared, axis=(-3, -2, -1), keepdims=True)
+    # Mask before multiplying. A NaN operand can otherwise enter the gradient
+    # of the shared scale, even if the reduction ignores its product.
+    paired = ~(jnp.isnan(a) | jnp.isnan(b))
+    a = jnp.where(paired, a, 0.0)
+    b = jnp.where(paired, b, 0.0)
+  a_dot_b = jnp.sum(a * b, axis=(-3, -2, -1), keepdims=True)
+  b_dot_b = jnp.sum(b * b, axis=(-3, -2, -1), keepdims=True)
   # Scaling a zero comparison image always predicts zero. The inner jnp.where
   # keeps the division safe even during backpropagation. The outer jnp.where
   # selects a scale of zero when the comparison norm is zero.
@@ -192,7 +194,11 @@ def simse(
       a_dot_b / jnp.where(nonzero_norm, b_dot_b, 1.0),
       0.0,
   )
-  return jnp.asarray(mse(a, alpha * b, ignore_nans=ignore_nans), dtype=dtype)
+  prediction = alpha * b
+  if paired is not None:
+    # Restore the mask after scaling so MSE counts only paired pixels.
+    prediction = jnp.where(paired, prediction, jnp.nan)
+  return jnp.asarray(mse(a, prediction, ignore_nans=ignore_nans), dtype=dtype)
 
 
 def ssim(
