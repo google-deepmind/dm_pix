@@ -28,6 +28,7 @@ Augmentations
     resize_with_crop_or_pad
     rotate
     rot90
+    sobel_edges
     solarize
 
 adjust_brightness
@@ -145,6 +146,11 @@ rot90
 ~~~~~
 
 .. autofunction:: rot90
+
+sobel_edges
+~~~~~~~~~~~
+
+.. autofunction:: sobel_edges
 
 solarize
 ~~~~~~~~

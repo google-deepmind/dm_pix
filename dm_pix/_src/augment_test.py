@@ -575,6 +575,43 @@ class TestJit(_ImageAugmentationTest):
       self.assertAllCloseTolerant(adjusted_jax, adjusted_jit)
 
 
+class SobelEdgesTest(parameterized.TestCase):
+
+  @parameterized.parameters((3, -1), (3, 0), (4, 3), (4, -3))
+  def test_matches_tensorflow(self, rank, channel_axis):
+    images = np.random.default_rng(0).random((2, 5, 7, 3), dtype=np.float32)
+    expected = tf.image.sobel_edges(tf.constant(images)).numpy()
+    if rank == 3:
+      images = images[0]
+      expected = expected[0]
+    images = np.moveaxis(images, -1, channel_axis)
+    expected = np.moveaxis(expected, -2, channel_axis % rank)
+    edges = jax.jit(
+        functools.partial(augment.sobel_edges, channel_axis=channel_axis)
+    )(images)
+    np.testing.assert_allclose(edges, expected, atol=1e-6)
+
+  def test_direction_and_boundary(self):
+    ramp = jnp.arange(5, dtype=jnp.float32)
+    image = jnp.stack(jnp.meshgrid(ramp, ramp), axis=-1)
+    edges = augment.sobel_edges(image)
+    np.testing.assert_array_equal(edges[2, 2], [[0, 8], [8, 0]])
+    np.testing.assert_array_equal(edges[0, 0], np.zeros((2, 2)))
+
+  def test_vmap_and_grad(self):
+    images = jnp.arange(48, dtype=jnp.float32).reshape(2, 3, 4, 2)
+    np.testing.assert_array_equal(
+        jax.vmap(augment.sobel_edges)(images), augment.sobel_edges(images)
+    )
+    grad = jax.grad(lambda x: augment.sobel_edges(x)[1, 1, 0, 1])(images[0])
+    np.testing.assert_array_equal(grad[1, :, 0], [-2, 0, 2, 0])
+    np.testing.assert_array_equal(grad[..., 1], jnp.zeros((3, 4)))
+
+  def test_small_image(self):
+    with self.assertRaisesRegex(ValueError, "at least 2"):
+      augment.sobel_edges(jnp.ones((1, 3, 1)))
+
+
 class TestCustom(parameterized.TestCase):
   """Tests custom logic that is not covered by reference functions."""
 
