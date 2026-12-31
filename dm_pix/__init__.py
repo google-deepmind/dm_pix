@@ -46,6 +46,7 @@ random_saturation = augment.random_saturation
 resize_with_crop_or_pad = augment.resize_with_crop_or_pad
 rotate = augment.rotate
 rot90 = augment.rot90
+sobel_edges = augment.sobel_edges
 solarize = augment.solarize
 
 # Color conversions.
@@ -116,6 +117,7 @@ __all__ = (
     "rot90",
     "simse",
     "ssim",
+    "sobel_edges",
     "solarize",
     "space_to_depth",
 )

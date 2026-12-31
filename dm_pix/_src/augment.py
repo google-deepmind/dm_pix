@@ -593,6 +593,49 @@ def rot90(
   return jnp.rot90(image, k, spatial_axes)
 
 
+def sobel_edges(
+    image: chex.Array, *, channel_axis: int = -1
+) -> chex.Array:
+  """Computes vertical and horizontal Sobel derivatives for each channel.
+
+  Uses unnormalized 3 by 3 kernels with reflected boundaries, following
+  `tf.image.sobel_edges`. For example, a unit ramp along the width has
+  horizontal derivative 8 at interior pixels.
+
+  Args:
+    image: a floating-point image or batch of images in HWC or CHW order.
+      Both spatial dimensions must be at least 2.
+    channel_axis: the index of the channel axis.
+
+  Returns:
+    An array with the input shape and an extra final axis containing
+    `(dy, dx)` at each pixel and channel.
+  """
+  # DO NOT REMOVE - Logging usage.
+
+  _, height, width, _ = _get_dimension_values(image, channel_axis)
+  if height < 2 or width < 2:
+    raise ValueError("Sobel edges require height and width of at least 2.")
+  chex.assert_type(image, float)
+
+  # Treat channels as independent images so the same pair of filters works
+  # for any channel count, with or without a batch dimension.
+  planes = jnp.moveaxis(image, channel_axis, -3)
+  inputs = planes.reshape((-1, height, width, 1))
+  inputs = jnp.pad(inputs, ((0, 0), (1, 1), (1, 1), (0, 0)), mode="reflect")
+  dy = jnp.asarray([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], dtype=inputs.dtype)
+  kernels = jnp.stack((dy, dy.T), axis=-1)[:, :, None, :]
+  edges = jax.lax.conv_general_dilated(
+      inputs,
+      kernels,
+      window_strides=(1, 1),
+      padding="VALID",
+      dimension_numbers=("NHWC", "HWIO", "NHWC"),
+  )
+  edges = edges.reshape(planes.shape + (2,))
+  return jnp.moveaxis(edges, -4, channel_axis % image.ndim)
+
+
 def solarize(image: chex.Array, threshold: chex.Numeric) -> chex.Array:
   """Applies solarization to an image.
 
