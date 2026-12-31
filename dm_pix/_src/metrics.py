@@ -147,10 +147,12 @@ def simse(
 
     min_alpha || vec(a) - alpha * vec(b) ||_2^2
 
-  where `a` and `b` are flattened, i.e., vec(x) = np.flatten(x). The MSE between
-  the optimally scaled `b` and `a` is returned: mse(a, alpha*b).
+  Here `vec` flattens the height, width, and channel dimensions of one image.
+  For batched inputs, each image pair has its own `alpha`. The result for each
+  pair is `mse(a, alpha * b)`.
 
-  This is a scale-invariant metric, so for example: simse(x, y) == sims(x, y*5).
+  Rescaling `b` by a nonzero factor does not change the minimum. For example,
+  `simse(a, b)` and `simse(a, 0.5 * b)` give the same error.
   If b contains only zeros, the optimal prediction is zero and the result is
   the mean squared value of a.
 
