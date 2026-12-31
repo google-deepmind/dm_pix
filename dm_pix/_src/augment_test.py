@@ -837,6 +837,27 @@ class TestCustom(parameterized.TestCase):
     )
     np.testing.assert_array_equal(result_jit, expected)
 
+  @parameterized.parameters(0., 0.01, 0.05, np.float16(1e-4))
+  def test_elastic_deformation_small_sigma(self, sigma):
+    key = jax.random.PRNGKey(43)
+    image = jnp.linspace(0., 1., 60).reshape(4, 5, 3)
+    # At sigma=0.6 the blur uses a one-pixel kernel, so the displacement
+    # fields should be identical for smaller sigmas with the same key.
+    expected = augment.elastic_deformation(key, image, alpha=0.1, sigma=0.6)
+    self.assertFalse(jnp.allclose(expected, image))
+    deform = functools.partial(
+        augment.elastic_deformation, key, alpha=0.1, sigma=sigma
+    )
+    for evaluate in (deform, jax.jit(deform)):
+      np.testing.assert_allclose(evaluate(image), expected, atol=1e-6)
+
+  @parameterized.parameters((-1., AssertionError), (float("nan"), ValueError))
+  def test_elastic_deformation_invalid_sigma(self, sigma, error):
+    key = jax.random.PRNGKey(43)
+    image = jnp.zeros((4, 5, 3))
+    with self.assertRaises(error):
+      augment.elastic_deformation(key, image, alpha=0.1, sigma=sigma)
+
   def test_gaussian_blur_valid_padding_nonzero_sigma(self):
     image = jax.random.uniform(jax.random.PRNGKey(0), shape=(6, 6, 3))
     result = augment.gaussian_blur(

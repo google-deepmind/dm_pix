@@ -222,20 +222,25 @@ def elastic_deformation(
   # probability mass. There is some fiddling for smaller values. Source:
   # https://docs.opencv.org/3.1.0/d4/d86/group__imgproc__filter.html#gac05a120c1ae92a6060dd0db190a61afa
   kernel_size = ((sigma - 0.8) / 0.3 + 1) / 0.5 + 1
-  shift_map_i = gaussian_blur(
-      image=noise_i,
-      sigma=sigma,
-      kernel_size=kernel_size) * alpha  # pyrefly: ignore[bad-argument-type]
-  shift_map_j = gaussian_blur(
-      image=noise_j,
-      sigma=sigma,
-      kernel_size=kernel_size) * alpha  # pyrefly: ignore[bad-argument-type]
+  # A kernel smaller than one pixel cannot smooth the noise. Skip the
+  # blur here since squaring a very small sigma can underflow in float16.
+  if sigma >= 0 and kernel_size < 1:
+    shift_map_i, shift_map_j = noise_i, noise_j
+  else:
+    shift_map_i = gaussian_blur(
+        image=noise_i,
+        sigma=sigma,
+        kernel_size=kernel_size)  # pyrefly: ignore[bad-argument-type]
+    shift_map_j = gaussian_blur(
+        image=noise_j,
+        sigma=sigma,
+        kernel_size=kernel_size)  # pyrefly: ignore[bad-argument-type]
 
   meshgrid = list(
       jnp.meshgrid(
           *[jnp.arange(size) for size in single_channel_shape], indexing="ij"))
-  meshgrid[0] += shift_map_i
-  meshgrid[1] += shift_map_j
+  meshgrid[0] += shift_map_i * alpha
+  meshgrid[1] += shift_map_j * alpha
 
   interpolate_function = _get_interpolate_function(
       mode=mode,
