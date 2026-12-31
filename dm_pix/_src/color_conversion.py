@@ -66,9 +66,15 @@ def rgb_to_hsv(
 
   eps = jnp.finfo(image_rgb.dtype).eps
   image_rgb = jnp.where(jnp.abs(image_rgb) < eps, 0., image_rgb)
+  # The reciprocal of six times the channel range can overflow in float16
+  # even when all three channels are above the input threshold.
+  dtype = image_rgb.dtype
+  if dtype == jnp.float16:
+    image_rgb = image_rgb.astype(jnp.float32)
   red, green, blue = split_channels(image_rgb, channel_axis)
-  return jnp.stack(
+  hsv = jnp.stack(
       rgb_planes_to_hsv_planes(red, green, blue), axis=channel_axis)
+  return hsv.astype(dtype)
 
 
 def hsv_to_rgb(

@@ -127,6 +127,22 @@ class ColorConversionTest(
     jacobian = jax.jacrev(rgb_to_hsv)(rgb)
     self.assertFalse(jnp.isnan(jacobian).any(), "NaNs in RGB to HSV gradients")
 
+  @chex.all_variants
+  def test_rgb_to_hsv_float16_small_channel_range(self):
+    # The channels are at or above float16 epsilon, but their differences
+    # are small enough that 1 / (6 * (max - min)) overflows in float16.
+    rgb = np.array([
+        [1025, 1024, 1024],
+        [1026, 1025, 1024],
+        [1024, 1026, 1025],
+        [1025, 1024, 1026],
+    ]) * 2.0**-20
+    expected = [colorsys.rgb_to_hsv(*pixel) for pixel in rgb]
+    rgb_to_hsv = self.variant(color_conversion.rgb_to_hsv)
+    actual = rgb_to_hsv(jnp.asarray(rgb, dtype=jnp.float16))
+    self.assertEqual(actual.dtype, jnp.float16)
+    np.testing.assert_allclose(actual, expected, rtol=1e-3)
+
   def test_rgb_to_hsv_subnormals(self):
 
     # Create a tensor that will contain some subnormal floating points.
