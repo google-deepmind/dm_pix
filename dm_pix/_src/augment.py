@@ -665,25 +665,25 @@ def affine_transform(
     The input image transformed by the given matrix.
 
   Example transformations:
-    Rotation:
+    For an HWC image, a rotation about the origin:
 
     >>> angle = jnp.pi / 4
-    >>> matrix = jnp.array([
-    ...    [jnp.cos(rotation), -jnp.sin(rotation), 0],
-    ...    [jnp.sin(rotation), jnp.cos(rotation), 0],
+    >>> rotation_matrix = jnp.array([
+    ...    [jnp.cos(angle), -jnp.sin(angle), 0],
+    ...    [jnp.sin(angle), jnp.cos(angle), 0],
     ...    [0, 0, 1],
     ... ])
-    >>> result = dm_pix.affine_transform(image=image, matrix=matrix)
+    >>> result = dm_pix.affine_transform(image, rotation_matrix)
 
     Translation can be expressed through either the matrix itself
     or the offset parameter:
 
-    >>> matrix = jnp.array([
+    >>> translation_matrix = jnp.array([
     ...   [1, 0, 0, 25],
     ...   [0, 1, 0, 25],
     ...   [0, 0, 1, 0],
     ... ])
-    >>> result = dm_pix.affine_transform(image=image, matrix=matrix)
+    >>> result = dm_pix.affine_transform(image, translation_matrix)
     >>> # Or with offset:
     >>> matrix = jnp.array([
     ...   [1, 0, 0],
@@ -692,14 +692,14 @@ def affine_transform(
     ... ])
     >>> offset = jnp.array([25, 25, 0])
     >>> result = dm_pix.affine_transform(
-            image=image, matrix=matrix, offset=offset)
+    ...     image=image, matrix=matrix, offset=offset)
 
-    Reflection:
+    Vertical reflection maps row `i` to row `height - 1 - i`:
 
     >>> matrix = jnp.array([
-    ...   [-1, 0, 0],
-    ...   [0, 1, 0],
-    ...   [0, 0, 1],
+    ...   [-1, 0, 0, image.shape[0] - 1],
+    ...   [0, 1, 0, 0],
+    ...   [0, 0, 1, 0],
     ... ])
     >>> result = dm_pix.affine_transform(image=image, matrix=matrix)
 
@@ -721,9 +721,10 @@ def affine_transform(
     ... ])
     >>> result = dm_pix.affine_transform(image=image, matrix=matrix)
 
-    One can also combine different transformations matrices:
+    Combine the rotation and translation matrices:
 
     >>> matrix = rotation_matrix.dot(translation_matrix)
+    >>> result = dm_pix.affine_transform(image, matrix)
   """
   # DO NOT REMOVE - Logging usage.
 
