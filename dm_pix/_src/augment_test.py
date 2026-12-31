@@ -330,7 +330,7 @@ class _ImageAugmentationTest(parameterized.TestCase):
           ("out_of_range", "constant", 1),
       ],
       cval=(0.0, 1.0, -2.0),
-      angle=(0.0, np.pi / 4, -np.pi / 4),
+      angle=(0.0, np.pi / 4, -np.pi / 4, -np.pi / 2, np.pi, 2 * np.pi),
       channel_axis=(-1, 0),
   )
   def test_rotate(self, parameters_base, cval, angle, channel_axis):
@@ -624,6 +624,17 @@ class TestCustom(parameterized.TestCase):
     self.assertEqual(result.dtype, image.dtype)
     tol = 1e-2 if jax.local_devices()[0].platform == "tpu" else 1e-6
     np.testing.assert_allclose(result, expected, rtol=tol, atol=tol)
+
+  def test_rotate_angle_gradient_at_half_turn(self):
+    image = jnp.broadcast_to(jnp.arange(3.0)[:, jnp.newaxis], (3, 3, 1))
+    grad = jax.grad(lambda angle: augment.rotate(image, angle)[0, 1, 0])(jnp.pi)
+    # The sampled column is 1 + sin(angle), and the image equals its column.
+    np.testing.assert_allclose(grad, -1.0)
+
+  def test_rotate_keeps_small_low_precision_angle(self):
+    image = jnp.broadcast_to(jnp.arange(3.0)[:, jnp.newaxis], (3, 3, 1))
+    result = augment.rotate(image, jnp.asarray(0.05, dtype=jnp.bfloat16))
+    np.testing.assert_allclose(result[0, 1, 0], 1 + np.sin(0.05), atol=1e-2)
 
   @parameterized.named_parameters(
       ("oversized_width", (5, 8, 1)),
