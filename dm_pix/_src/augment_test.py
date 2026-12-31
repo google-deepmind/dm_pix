@@ -390,6 +390,20 @@ class _ImageAugmentationTest(parameterized.TestCase):
     crop_fn = lambda img: augment.random_crop(key, img, (100, 100, 3))
     self._test_fn(images_list, jax_fn=crop_fn, reference_fn=None)
 
+  @parameterized.parameters(("nearest", 1), ("constant", 1), ("reflect", 0))
+  def test_elastic_deformation_shares_coordinates_across_channels(
+      self, mode, order):
+    key = jax.random.PRNGKey(11)
+    image = jnp.linspace(0., 1., 4 * 7 * 9).reshape(4, 7, 9)
+    deform = functools.partial(
+        augment.elastic_deformation, key, alpha=8., sigma=1.5,
+        order=order, mode=mode, cval=-0.5)
+    expected = jnp.stack([
+        deform(channel[..., None])[..., 0] for channel in image
+    ])
+    actual = jax.jit(functools.partial(deform, channel_axis=0))(image)
+    np.testing.assert_allclose(actual, expected, atol=1e-5)
+
   @parameterized.named_parameters(("in_range", _RAND_FLOATS_IN_RANGE),
                                   ("out_of_range", _RAND_FLOATS_OUT_OF_RANGE))
   def test_elastic_deformation(self, images_list):
