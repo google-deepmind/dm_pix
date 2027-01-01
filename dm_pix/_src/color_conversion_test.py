@@ -139,6 +139,22 @@ class ColorConversionTest(
     grad = grad_fun(blurred_img)
     self.assertFalse(jnp.isnan(grad).any(), "NaNs in RGB to HSV gradients")
 
+  @parameterized.parameters(jnp.bfloat16, jnp.float16, jnp.float32)
+  def test_rgb_to_hsv_keeps_8bit_levels(self, dtype):
+    levels = jnp.arange(256, dtype=jnp.float32) / 255.
+    # One row of 256 levels for each of pure red, green and blue.
+    rgb = (jnp.eye(3)[:, None, :] * levels[None, :, None]).astype(dtype)
+
+    hsv = color_conversion.rgb_to_hsv(rgb)
+
+    self.assertEqual(hsv.dtype, dtype)
+    np.testing.assert_array_equal(hsv[..., 2], rgb.max(axis=-1))
+    np.testing.assert_array_equal(hsv[:, 1:, 1], jnp.ones((3, 255), dtype))
+    np.testing.assert_array_equal(hsv[:, 0], jnp.zeros((3, 3), dtype))
+
+    grad = jax.grad(lambda x: color_conversion.rgb_to_hsv(x).sum())(rgb)
+    self.assertTrue(jnp.isfinite(grad).all())
+
   @chex.all_variants
   def test_vmap_roundtrip(self):
     images = generate_test_images(*TestImages.RAND_FLOATS_IN_RANGE.value)
